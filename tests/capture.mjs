@@ -1,0 +1,15 @@
+import { chromium } from '@playwright/test';
+const browser = await chromium.launch();
+const page = await browser.newPage({viewport:{width:1440,height:1100},deviceScaleFactor:1});
+await page.goto('http://127.0.0.1:5173');
+await page.screenshot({path:'/opt/data/dashboard/preview-setup.png',fullPage:true});
+await page.getByLabel('Search for a city').fill('Berlin');
+await page.getByRole('button',{name:'Find city'}).click();
+await page.getByRole('button',{name:/Berlin.*Germany/}).first().click();
+await page.getByTestId('temperature').waitFor({timeout:30000});
+await page.evaluate(() => document.fonts.ready);
+await page.screenshot({path:'/opt/data/dashboard/preview-desktop.png',fullPage:true});
+await page.setViewportSize({width:390,height:844});
+await page.screenshot({path:'/opt/data/dashboard/preview-mobile.png',fullPage:true});
+console.log(JSON.stringify({temperature:await page.getByTestId('temperature').innerText(),outfit:await page.locator('.outfit-list').innerText(),mobileFits:await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)}));
+await browser.close();
