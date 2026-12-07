@@ -1,6 +1,6 @@
 # Ember dashboard
 
-A Svelte 5 + Tailwind CSS dashboard in black, orange and grey, with three independent app cards: **Weather & wear**, **To-Dos**, and **File Browser**. A small Node server provides the To-Dos API and a persistent SQLite database.
+A Svelte 5 + Tailwind CSS dashboard in black, orange and grey, with four independent app cards: **Weather & wear**, **AI Briefing**, **To-Dos**, and **File Browser**. Weather and AI Briefing sit side by side on desktop and stack on smaller screens. A small Node server provides the APIs, RSS aggregation and persistent SQLite tasks.
 
 ## Requirements
 
@@ -74,12 +74,21 @@ Set `DATABASE_PATH` to choose another file location. Keep it outside `dist/` and
 
 Mutations with a body require `Content-Type: application/json`. The server validates fields, dates, status values, and request size, uses bound SQL parameters, and rejects cross-origin mutations. Production static serving is limited to the built assets, and development serving blocks database files and server source.
 
+## AI Briefing app
+
+- Shows up to five recent, dated announcements from the official OpenAI, Google DeepMind and Hugging Face RSS feeds, newest first, within the last 30 days. This is a limited publisher briefing, not exhaustive or independently verified AI news coverage.
+- Each update links to its publisher and shows a shortened publisher description. When RSS omits a description, the server tries the article's page metadata; if none is available, the UI says so. No generated summaries, invented stories or API key are used.
+- Checks automatically every 15 minutes while the page is visible. Successful results are cached in server memory for 15 minutes; manual Refresh can request a new source check after a one-minute cooldown. Failed/partial checks retry after one minute when requested, not via a background job.
+- Partial coverage and cached/stale sources are labeled. Cached stories still expire after 30 days. Source availability and last check time are visible; publication dates are UTC. Restarting the server clears this news cache, not task data.
+- Fetches only configured HTTPS publisher hosts, checks redirects, bounds response sizes/timeouts, rejects unsafe XML declarations and strips markup from publisher text. The endpoint does not accept a custom feed URL.
+- Read-only API: `GET /api/ai-news`, optionally `?refresh=1`. Outbound feed and article-metadata requests originate from the Node server; no weather city or task data is sent to these publishers.
+
 ## Weather app
 
 - Search for a city and explicitly select a match; no guessed location or geolocation permission.
-- Fetches real current and daily forecast data from Open-Meteo, plus six upcoming hourly temperatures.
-- Shows today's high/low, rain probability, current wind and daily UV index, in the chosen city's time zone.
-- Clothing rules use current feels-like temperature, today's rain probability and UV, plus current wind. Rules are general suggestions, not all-day guarantees or severe-weather alerts.
+- Fetches real current weather, today/tomorrow daily forecasts, and hourly temperatures from Open-Meteo.
+- Use **Today / Tomorrow** to switch views. Today keeps current conditions and the next six hours; Tomorrow shows the forecast high/low, condition, rain chance, maximum wind, UV and daytime hourly samples. Dates and hours come from the selected city's forecast, not the browser's local day.
+- Today's clothing advice uses current feels-like temperature, daily rain probability and UV, plus current wind. Tomorrow's clothing preview uses the **midday feels-like forecast**, daily rain probability, maximum wind and UV; mornings and evenings may need different layers. Missing data is shown as unavailable, never as fabricated weather. Suggestions are not all-day guarantees or severe-weather alerts.
 - Celsius/Fahrenheit and city persist only in browser localStorage; weather does not use the SQLite database.
 - Includes loading, no-results, network timeout, refresh and retry states. No fabricated weather fallback.
 - Refresh manually to update data; reloading also fetches fresh data.
@@ -90,10 +99,14 @@ Mutations with a body require `Content-Type: application/json`. The server valid
 
 - `src/App.svelte`: dashboard shell and card layout
 - `src/apps/WeatherApp.svelte`: weather app and data loading
+- `src/apps/AiNewsApp.svelte`: dated AI updates, source links, refresh and availability states
+- `server/ai-news.js`: bounded publisher-feed aggregation, excerpts and cache
 - `src/apps/TodosApp.svelte`: task form, statuses, deletion confirmation and API integration
 - `src/apps/FileBrowserApp.svelte`: filesystem navigation, creation forms and safe text previews
 - `src/lib/dates.js`: display-date validation and ISO conversion
 - `src/lib/weather.js`: deterministic clothing recommendation rules
+- `src/lib/forecast.js`: city-local tomorrow forecast extraction and missing-data handling
+- `src/apps/TomorrowForecast.svelte`: tomorrow weather and clothing preview
 - `src/style.css`: Tailwind theme tokens, base styles and reusable component treatments
 - `server/index.js`: development/built-app entry point
 - `server/app.js`: HTTP API, request validation, Vite integration and static serving
@@ -126,4 +139,4 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/data/cache/playwright npx playwright test
 
 Unit/integration tests cover task validation, dates, status constraints, persistence across database reopen, physical row deletion, SQL input safety, the HTTP API, origin/body guards, static-file boundaries, weather advice and Tailwind wiring.
 
-Browser tests start a separate server on port 5180 with an isolated in-memory test database and temporary filesystem root; they do not modify personal tasks or files. They cover adding dated/undated tasks, required descriptions, persistence across reloads, marking/reopening tasks, canceling/confirming deletion, network failures, weather behavior, and responsive/screenshot checks. Weather tests use the real API and require internet access. Screenshot baselines are platform-specific Linux captures.
+Browser tests start a separate server on port 5180 with an isolated in-memory test database and temporary filesystem root; they do not modify personal tasks or files. They cover adding dated/undated tasks, required descriptions, persistence across reloads, marking/reopening tasks, canceling/confirming deletion, network failures, weather behavior, and responsive/screenshot checks. Weather and AI-news integration tests use real APIs and require internet access. Visual tests alone freeze news/file-list fixtures for stable snapshots. Screenshot baselines are platform-specific Linux captures.

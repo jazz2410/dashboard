@@ -1,6 +1,9 @@
 <script>
   import { onMount } from 'svelte';
   import { outfit } from '../lib/weather.js';
+  import { tomorrowForecast } from '../lib/forecast.js';
+  import TomorrowForecast from './TomorrowForecast.svelte';
+  let forecastDay = $state('today');
   let city = $state(null), data = $state(null), query = $state(''), results = $state([]);
   let loading = $state(false), searching = $state(false), error = $state(''), status = $state(''), editing = $state(true), fahrenheit = $state(false), updated = $state('');
   let requestId = 0;
@@ -8,6 +11,8 @@
   const unit = $derived(fahrenheit ? '°F' : '°C');
   const c = $derived(data?.current);
   const d = $derived(data?.daily);
+  const tomorrow = $derived(tomorrowForecast(data));
+  const tomorrowDate = $derived(tomorrow ? new Intl.DateTimeFormat(undefined, {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'}).format(new Date(`${tomorrow.date}T12:00:00Z`)) : 'Tomorrow');
   const advice = $derived(c && d ? outfit({feels: c.apparent_temperature, low: d.temperature_2m_min[0], rain: d.precipitation_probability_max[0], wind: c.wind_speed_10m, uv: d.uv_index_max[0]}) : null);
   const condition = $derived(!c ? '' : c.weather_code === 0 ? 'Clear skies' : c.weather_code < 3 ? 'Partly cloudy' : c.weather_code === 3 ? 'Overcast' : c.weather_code < 50 ? 'Foggy' : c.weather_code < 70 ? 'Rainy' : c.weather_code < 80 ? 'Snowy' : c.weather_code < 85 ? 'Rain showers' : c.weather_code < 90 ? 'Snow showers' : 'Thunderstorms');
   const hourly = $derived(data?.hourly ? data.hourly.time.map((t, i) => ({time:t, temp:data.hourly.temperature_2m[i], code:data.hourly.weather_code[i]})).filter(h => h.time >= data.current.time).slice(0, 6) : []);
@@ -31,7 +36,7 @@
     finally { searching = false; }
   }
   async function selectCity(place) {
-    city = place; editing = false; results = []; status = ''; data = null;
+    city = place; editing = false; results = []; status = ''; data = null; forecastDay = 'today';
     try {localStorage.setItem('ember-city', JSON.stringify(place));} catch {}
     await loadWeather(place);
   }
@@ -39,7 +44,7 @@
     if(!place) return;
     const id = ++requestId; loading = true; error = '';
     try {
-      const json = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=2`);
+      const json = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,weather_code,wind_speed_10m_max&hourly=temperature_2m,weather_code,apparent_temperature&timezone=auto&forecast_days=2`);
       if(!json.current || !json.daily || !json.hourly) throw new Error('Incomplete weather data');
       if(id === requestId) { data = json; updated = new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',timeZone:json.timezone}).format(new Date()); }
     } catch {if(id === requestId) error = 'We couldn’t load the weather. Check your connection and try again.';}
@@ -60,14 +65,22 @@
         <div class="privacy-note mt-[29px] text-[10px] leading-[1.7] text-[#92959d] mobile:mt-[22px]">No location tracking. Your city stays in this browser.</div>
       </div>
     {:else}
-      <div class="location-row flex items-start justify-between gap-2.5"><div><h3>{city.name}<button class="text-button" onclick={() => {editing = true; status = '';}}>Change city ↗</button></h3><p>{city.country || 'Selected location'} <span>·</span> {localDate || 'Today'}</p></div><div class="unit-toggle" aria-label="Temperature units"><button aria-label="Use Celsius" aria-pressed={!fahrenheit} class:selected={!fahrenheit} onclick={() => toggleUnit(false)}>°C</button><button aria-label="Use Fahrenheit" aria-pressed={fahrenheit} class:selected={fahrenheit} onclick={() => toggleUnit(true)}>°F</button></div></div>
+      <div class="location-row flex items-start justify-between gap-2.5"><div><h3>{city.name}<button class="text-button" onclick={() => {editing = true; status = '';}}>Change city ↗</button></h3><p>{city.country || 'Selected location'} <span>·</span> {forecastDay === 'tomorrow' ? tomorrowDate : localDate || 'Today'}</p></div><div class="unit-toggle" aria-label="Temperature units"><button aria-label="Use Celsius" aria-pressed={!fahrenheit} class:selected={!fahrenheit} onclick={() => toggleUnit(false)}>°C</button><button aria-label="Use Fahrenheit" aria-pressed={fahrenheit} class:selected={fahrenheit} onclick={() => toggleUnit(true)}>°F</button></div></div>
       {#if loading}<div class="loading-state flex min-h-[300px] items-center justify-center gap-3 text-[13px] text-muted" role="status"><span class="loader"></span>Checking the skies…</div>{/if}
       {#if error}<div class="error-state px-0 py-[45px] text-[13px] leading-[1.8] text-[#f2b18b]" role="alert"><p>{error}</p><button class="primary-button" onclick={() => loadWeather()}>Try again</button></div>{/if}
       {#if data && !loading && !error}
+        <div role="group" aria-label="Forecast day" class="mt-6 grid grid-cols-2 gap-1 rounded-lg border border-solid border-line bg-canvas p-1">
+          <button type="button" aria-pressed={forecastDay === 'today'} onclick={() => forecastDay = 'today'} class={forecastDay === 'today' ? 'min-h-11 rounded-md border-0 bg-[#33261e] px-4 text-[12px] font-medium text-[#ffab7b]' : 'min-h-11 rounded-md border-0 bg-transparent px-4 text-[12px] font-medium text-muted hover:text-ink'}>Today</button>
+          <button type="button" aria-pressed={forecastDay === 'tomorrow'} onclick={() => forecastDay = 'tomorrow'} class={forecastDay === 'tomorrow' ? 'min-h-11 rounded-md border-0 bg-[#33261e] px-4 text-[12px] font-medium text-[#ffab7b]' : 'min-h-11 rounded-md border-0 bg-transparent px-4 text-[12px] font-medium text-muted hover:text-ink'}>Tomorrow</button>
+        </div>
+        {#if forecastDay === 'today'}
         <div class="weather-main flex items-center justify-between pt-[23px] pr-2.5 pb-[27px] pl-0 mobile:px-0 mobile:pt-5 mobile:pb-[25px]"><div><div class="temperature" data-testid="temperature">{displayTemp(c.temperature_2m)}<span>{unit}</span></div><div class="condition">{condition}<span>Feels like {displayTemp(c.apparent_temperature)}°</span></div></div><div class="weather-symbol" aria-hidden="true">{c.weather_code === 0 ? '☀' : c.weather_code < 4 ? '☁' : c.weather_code < 70 ? '☂' : c.weather_code < 80 ? '❄' : '☂'}</div></div>
         <div class="weather-metrics grid grid-cols-4 border-y border-line py-[18px]"><div><span>HIGH / LOW</span><strong>{displayTemp(d.temperature_2m_max[0])}° <span>/</span> {displayTemp(d.temperature_2m_min[0])}°</strong></div><div><span>RAIN CHANCE</span><strong>{d.precipitation_probability_max[0] ?? '—'}<small>%</small></strong></div><div><span>WIND</span><strong>{Math.round(c.wind_speed_10m)}<small>km/h</small></strong></div><div><span>UV INDEX</span><strong>{d.uv_index_max[0] ?? '—'}<small>of 11+</small></strong></div></div>
         <div class="hourly-heading"><span>THE NEXT FEW HOURS</span><span>Local time</span></div><div class="hourly-strip grid grid-cols-6 pt-[15px] pb-[23px]">{#each hourly as hour}<div><time>{hour.time.slice(11,16)}</time><span aria-hidden="true">{hour.code === 0 ? '☀' : hour.code < 4 ? '☁' : hour.code < 70 ? '☂' : '❄'}</span><strong>{displayTemp(hour.temp)}°</strong></div>{/each}</div>
         <section class="outfit-panel rounded-[9px] border border-[#4a3729] bg-outfit px-[21px] py-5 mobile:p-[18px]" aria-labelledby="outfit-heading"><div class="outfit-top flex items-center justify-between"><span class="eyebrow">YOUR OUT-THE-DOOR EDIT</span><span aria-hidden="true">↗</span></div><h3 id="outfit-heading">What to wear</h3><p class="outfit-summary">{advice.title}.</p><ul class="outfit-list m-0 grid list-none grid-cols-2 gap-x-5 gap-y-3 p-0 compact:grid-cols-1 tablet:grid-cols-2 mobile:grid-cols-1">{#each advice.items as item}<li><span aria-hidden="true">✓</span>{item}</li>{/each}</ul><p class="advice-note">Based on feels-like temperature, rain, wind and UV. Adjust for your comfort and plans.</p></section>
+        {:else}
+          <TomorrowForecast forecast={tomorrow} {displayTemp} {unit} dateLabel={tomorrowDate} />
+        {/if}
         <div class="weather-updated flex items-center justify-between gap-2.5 pt-[11px] pb-[13px] text-[9px] text-[#999ca3] mobile:text-[8px]"><span><span class="live-dot"></span>Updated {updated} · {data.timezone.replaceAll('_', ' ')}</span><button class="text-button" onclick={() => loadWeather()} aria-label="Refresh weather">↻ Refresh</button></div>
       {/if}
     {/if}

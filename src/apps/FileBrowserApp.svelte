@@ -167,7 +167,7 @@
   const sizeLabel = size => size === null ? 'Size unavailable' : `${size.toLocaleString()} bytes`;
 </script>
 
-<section id="files-app" aria-label="File Browser app" class="min-w-0 overflow-hidden rounded-[13px] border border-[#323337] bg-surface">
+<section id="files-app" aria-label="File Browser app" class="@container min-w-0 overflow-hidden rounded-[13px] border border-[#323337] bg-surface">
   <header class="card-header flex items-center justify-between gap-2.5 border-b border-line px-[26px] py-[22px] wide:px-8 wide:py-6 compact:p-5 mobile:p-[18px]">
     <div class="app-label flex items-center gap-3">
       <svg class="size-6 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7V5h6l2 2h10v13H3Z"/><path d="M3 10h18"/></svg>
@@ -228,7 +228,7 @@
 
     <p aria-live="polite" class="m-0 min-h-4 text-[11px] text-muted">{notice}</p>
     {#if error}<p role="alert" class="rounded-md border border-solid border-line p-3 text-[12px] text-[#ffc19d] [overflow-wrap:anywhere]">{error} Use Refresh to try again.</p>{/if}
-    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-4 mobile:grid-cols-1">
+    <div class="grid min-w-0 grid-cols-1 items-start gap-4 @min-[600px]:grid-cols-2">
       <div class="min-w-0 rounded-lg border border-solid border-line bg-canvas">
         <h3 class="m-0 border-b border-line px-4 py-3 font-display text-[14px] font-medium">Files and folders</h3>
         {#if loading}

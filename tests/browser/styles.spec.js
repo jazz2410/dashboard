@@ -12,8 +12,15 @@ for (const viewport of [{ width: 1440, height: 1100 }, { width: 390, height: 844
       }
       return route.continue();
     });
+    // Visual fixtures only: real AI feeds are covered in ai-news.spec.js.
+    await page.route('**/api/ai-news**', route => route.fulfill({json:{
+      status:'fresh', checkedAt:'2026-12-07T12:00:00Z', windowDays:30,
+      sources:[{id:'openai',name:'OpenAI',status:'ok',fetchedAt:'2026-12-07T12:00:00Z'}, {id:'deepmind',name:'Google DeepMind',status:'ok',fetchedAt:'2026-12-07T12:00:00Z'}, {id:'huggingface',name:'Hugging Face',status:'ok',fetchedAt:'2026-12-07T12:00:00Z'}],
+      items:Array.from({length:5}, (_,index) => ({id:`fixture-${index}`,title:`Visual test update ${index + 1}: research, models and tools`,link:`https://openai.com/visual-test-${index}`,source:index % 2 ? 'OpenAI' : 'Hugging Face',sourceId:index % 2 ? 'openai' : 'huggingface',publishedAt:'2026-12-06T12:00:00Z',summary:'A fixed publisher description used only by the screenshot test. This keeps the visual baseline stable when live news changes.'})),
+    }}));
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByTestId('ai-story')).toHaveCount(5);
     await expect(page.getByRole('region', {name:'To-Dos app'}).getByText('A little space to clear your head.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Your day, at a glance.' })).toBeVisible();
     await expect(page.getByRole('region', {name:'File Browser app'}).getByRole('heading', {name:'File Browser', exact:true})).toBeVisible();

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { createFilesService } from './files-service.js';
 import { createTodoStore, RequestError } from './todos-store.js';
+import { createAiNewsService } from './ai-news.js';
 
 const defaultDist = fileURLToPath(new URL('../dist/', import.meta.url));
 const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon', '.woff2':'font/woff2' };
@@ -102,7 +103,7 @@ async function serveStatic(request, response, path, distDir) {
   }
 }
 
-export async function createDashboardServer({ dbPath = ':memory:', distDir = defaultDist, dev = false, filesRoot = homedir(), filesAllowedHosts = ['localhost', '127.0.0.1', '[::1]'] } = {}) {
+export async function createDashboardServer({ dbPath = ':memory:', distDir = defaultDist, dev = false, filesRoot = homedir(), filesAllowedHosts = ['localhost', '127.0.0.1', '[::1]'], aiNewsService = createAiNewsService() } = {}) {
   const allowedFileHosts = new Set(filesAllowedHosts.map(host => host.toLowerCase()));
   const files = await createFilesService(filesRoot);
   let store;
@@ -118,6 +119,11 @@ export async function createDashboardServer({ dbPath = ':memory:', distDir = def
       const path = url.pathname;
       if (path === '/api/files' || path.startsWith('/api/files/')) checkFilesRequest(request, allowedFileHosts);
       if (path.startsWith('/api/')) checkOrigin(request);
+      if (path === '/api/ai-news') {
+        if (request.method === 'GET') return sendJSON(response, 200, await aiNewsService.get({refresh:url.searchParams.get('refresh') === '1'}));
+        response.setHeader('Allow', 'GET');
+        throw new RequestError(405, 'Method not allowed.');
+      }
       if (path === '/api/files' && request.method === 'GET') {
         return sendJSON(response, 200, await files.list(url.searchParams.get('path') ?? '/', url.searchParams.get('hidden') === '1'));
       }
