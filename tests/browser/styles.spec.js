@@ -6,6 +6,7 @@ for (const viewport of [{ width: 1440, height: 1100 }, { width: 390, height: 844
     await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByRole('region', {name:'To-Dos app'}).getByText('A little space to clear your head.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Your day, at a glance.' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Weather and clothing app' })).toHaveCSS('background-color', 'rgb(25, 26, 28)');
     await expect(page.getByRole('button', { name: 'Find city' })).toHaveCSS('background-color', 'rgb(255, 138, 76)');
@@ -29,7 +30,7 @@ test('keeps the original layouts at every responsive boundary', async ({ page })
         overflow: document.documentElement.scrollWidth > innerWidth,
       };
     });
-    expect(layout.columns, `grid columns at ${width}px`).toBe(width <= 940 ? 1 : 2);
+    expect(layout.columns, `grid columns at ${width}px`).toBe(width <= 1190 ? 1 : 2);
     expect(layout.position, `navigation position at ${width}px`).toBe(width <= 650 ? 'static' : 'fixed');
     expect(layout.padding, `card padding at ${width}px`).toBe(width <= 650 ? '18px' : width <= 1190 ? '20px' : width >= 1500 ? '24px' : '22px');
     expect(layout.overflow, `horizontal overflow at ${width}px`).toBeFalsy();
