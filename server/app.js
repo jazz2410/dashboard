@@ -3,6 +3,8 @@ import { mkdirSync, chmodSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { homedir } from 'node:os';
+import { createFilesService } from './files-service.js';
 import { createTodoStore, RequestError } from './todos-store.js';
 
 const defaultDist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -52,6 +54,25 @@ function checkOrigin(request) {
   }
 }
 
+function checkFilesRequest(request, allowedHosts) {
+  const authority = request.headers.host;
+  let host;
+  try {
+    if (typeof authority !== 'string' || !/^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::[0-9]{1,5})?$/u.test(authority)) throw new Error('Invalid Host');
+    host = new URL(`http://${authority}`);
+    if (!allowedHosts.has(host.hostname.toLowerCase())) throw new Error('Unlisted Host');
+  } catch { throw new RequestError(403, 'This host is not allowed to access files.'); }
+  if (request.headers['sec-fetch-site'] === 'cross-site') throw new RequestError(403, 'Cross-origin file access is not allowed.');
+  if (request.headers.origin !== undefined) {
+    try {
+      const origin = new URL(request.headers.origin);
+      const protocol = request.socket.encrypted ? 'https:' : 'http:';
+      if (origin.protocol !== protocol || origin.origin !== request.headers.origin
+          || origin.origin !== new URL(`${protocol}//${authority}`).origin) throw new Error('Mismatched Origin');
+    } catch { throw new RequestError(403, 'Cross-origin file access is not allowed.'); }
+  }
+}
+
 async function serveStatic(request, response, path, distDir) {
   if (!['GET', 'HEAD'].includes(request.method)) {
     response.setHeader('Allow', 'GET, HEAD');
@@ -81,15 +102,35 @@ async function serveStatic(request, response, path, distDir) {
   }
 }
 
-export async function createDashboardServer({ dbPath = ':memory:', distDir = defaultDist, dev = false } = {}) {
-  if (dbPath !== ':memory:') mkdirSync(dirname(resolve(dbPath)), { recursive: true, mode: 0o700 });
-  const store = createTodoStore(dbPath);
-  if (dbPath !== ':memory:') chmodSync(dbPath, 0o600);
+export async function createDashboardServer({ dbPath = ':memory:', distDir = defaultDist, dev = false, filesRoot = homedir(), filesAllowedHosts = ['localhost', '127.0.0.1', '[::1]'] } = {}) {
+  const allowedFileHosts = new Set(filesAllowedHosts.map(host => host.toLowerCase()));
+  const files = await createFilesService(filesRoot);
+  let store;
+  try {
+    if (dbPath !== ':memory:') mkdirSync(dirname(resolve(dbPath)), { recursive: true, mode: 0o700 });
+    store = createTodoStore(dbPath);
+    if (dbPath !== ':memory:') chmodSync(dbPath, 0o600);
+  } catch (error) { store?.close(); await files.close(); throw error; }
   let vite;
   const server = createServer(async (request, response) => {
     try {
-      const path = new URL(request.url, 'http://localhost').pathname;
+      const url = new URL(request.url, 'http://localhost');
+      const path = url.pathname;
+      if (path === '/api/files' || path.startsWith('/api/files/')) checkFilesRequest(request, allowedFileHosts);
       if (path.startsWith('/api/')) checkOrigin(request);
+      if (path === '/api/files' && request.method === 'GET') {
+        return sendJSON(response, 200, await files.list(url.searchParams.get('path') ?? '/', url.searchParams.get('hidden') === '1'));
+      }
+      if (path === '/api/files' && request.method === 'POST') {
+        return sendJSON(response, 201, { entry: await files.create(await readJSON(request, ['path', 'name', 'kind', 'content'])) });
+      }
+      if (path === '/api/files/preview' && request.method === 'GET') {
+        return sendJSON(response, 200, await files.preview(url.searchParams.get('path')));
+      }
+      if (path === '/api/files' || path === '/api/files/preview') {
+        response.setHeader('Allow', path === '/api/files' ? 'GET, POST' : 'GET');
+        throw new RequestError(405, 'Method not allowed.');
+      }
       if (path === '/api/todos') {
         if (request.method === 'GET') return sendJSON(response, 200, { todos: store.list() });
         if (request.method === 'POST') return sendJSON(response, 201, { todo: store.create(await readJSON(request, ['description', 'finishDate'])) });
@@ -143,11 +184,12 @@ export async function createDashboardServer({ dbPath = ':memory:', distDir = def
         },
         appType: 'spa',
       });
-    } catch (error) { store.close(); throw error; }
+    } catch (error) { store.close(); await files.close(); throw error; }
   }
   server.requestTimeout = 15000;
   server.headersTimeout = 10000;
   server.on('close', () => {
+    files.close().catch(error => console.error('Could not close the file service:', error.message));
     store.close();
     if (vite) vite.close().catch(error => console.error('Could not close the dev server:', error.message));
   });

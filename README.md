@@ -1,6 +1,6 @@
 # Ember dashboard
 
-A Svelte 5 + Tailwind CSS dashboard in black, orange and grey, with two independent app cards: **Weather & wear** and **To-Dos**. A small Node server provides the To-Dos API and a persistent SQLite database.
+A Svelte 5 + Tailwind CSS dashboard in black, orange and grey, with three independent app cards: **Weather & wear**, **To-Dos**, and **File Browser**. A small Node server provides the To-Dos API and a persistent SQLite database.
 
 ## Requirements
 
@@ -15,7 +15,9 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. Development runs the Node API and Vite together on one port, with frontend hot reload and backend watch/restart. Both are required—running Vite alone will not provide the To-Dos API.
+Open `http://localhost:5173`. Development runs the Node API and Vite together on one port. Vite provides frontend hot reload. Changes to files under `server/` require stopping the process with Ctrl+C and running `npm run dev` again. Both the API and frontend are required—running Vite alone will not provide the To-Dos API.
+
+Node's built-in `--watch` is intentionally not used: with this Vite integration it can repeatedly restart during startup on Node 22.13, preventing the server from listening. The SQLite experimental notice on older Node versions is only a warning; do not suppress it as a fix for a restart loop.
 
 For the built application:
 
@@ -26,14 +28,31 @@ npm start
 
 `npm start` now runs the Node application server, **not Vite preview**. It serves the built `dist/` assets and the same To-Dos API.
 
-In this container the checkout is `/opt/data/repos/dashboard`, and the default listener is `0.0.0.0:5173`. `HOST` and `PORT` environment variables can override the address. No VPS ports, domain or reverse-proxy settings have been changed.
+In this container the checkout is `/opt/data/repos/dashboard`, and the default listener is `127.0.0.1:5173` (loopback only). `HOST` and `PORT` environment variables can override the address. No VPS ports, domain or reverse-proxy settings have been changed.
 
-**Security:** this is a single-user application without authentication. Keep it on your computer, a trusted private network, or behind an SSH tunnel. Do not expose it directly to the internet; add authentication and HTTPS before public deployment. Cross-origin write protection is not a substitute for authentication.
+**Security:** this is a single-user application without authentication, now with access to files in the server user’s home directory. Keep it on localhost or behind an SSH tunnel. Do not expose it to an untrusted network or the internet; add authentication and HTTPS before network deployment. Origin and Host checks are defense in depth, not a substitute for authentication.
+
+## File Browser app
+
+- Opens at **`~`**, meaning the home directory of the user running the Node server. On your laptop, that is your laptop account’s home; in the container, it is the container runtime account’s home—not the VPS host’s filesystem.
+- Lists real files and folders, with folder navigation, breadcrumbs, Home/Up/Back/Forward/Refresh controls, and an optional hidden-files toggle.
+- Supports creating new folders and new files, with optional initial text. Existing files are never overwritten. Editing, renaming and deleting existing files are not included.
+- Shows plain-text previews (up to 64 KiB). HTML and scripts are displayed as text, never executed; binary files do not get a text preview.
+- Navigation is restricted to the configured root. Symbolic links are shown but cannot be followed; path traversal and creation through links are blocked.
+- Listings are capped at 1,000 entries, with a truncation notice. Names must be a single safe filename; platform-reserved names and directory separators are rejected.
+
+Set `FILES_ROOT` to an **existing directory** to choose a different root. It does not change `~` on your operating system; it only changes what this app is allowed to browse. File operations run with the Node process’s permissions. Newly created files are real filesystem entries, not SQLite records.
+
+Linux uses descriptor-anchored directory access when procfs is available. The portable fallback validates each directory component, rejects symbolic links/junctions and verifies resolved paths stay within the root. This is a private file-management tool for a trusted local filesystem, not a sandbox against another local process concurrently replacing folders.
+
+The file API only accepts loopback HTTP hostnames by default. Deliberate private proxy/network setups can configure `FILES_ALLOWED_HOSTS` as a comma-separated hostname allowlist, alongside `HOST` for the listener. Neither setting adds authentication. Keep the application private until authentication is implemented.
+
+File API: `GET /api/files?path=/`, `GET /api/files/preview?path=/notes.txt`, and `POST /api/files` with `{ "path": "/", "name": "notes.txt", "kind": "file", "content": "Optional initial text" }`. Use `"kind": "directory"` to create a folder, and `hidden=1` to include dotfiles in listings. Paths are virtual, relative to the configured root; `/` means `~` inside this app.
 
 ## To-Dos app
 
 - **Description:** required; whitespace-only descriptions are rejected. Maximum 2,000 characters.
-- **Finish date:** optional, stored as a calendar date with no time-zone conversion.
+- **Finish date:** optional; enter and view it as **dd/mm/yyyy**, or use the calendar button. The API/database retain ISO `YYYY-MM-DD` dates with no time-zone conversion. Invalid calendar dates are rejected before saving.
 - Every new task starts **In progress**. Use its checkbox to mark it **Done**, or uncheck it to return to **In progress**. These are the only statuses.
 - The trash button opens a confirmation. **Delete permanently** executes a SQL `DELETE` and removes the database row; there is no archived or soft-deleted task state. This is not a promise of forensic erasure from backups or SQLite journal history.
 - Tasks survive browser reloads and server restarts. Failed saves/deletes show an error instead of falsely confirming success.
@@ -72,11 +91,14 @@ Mutations with a body require `Content-Type: application/json`. The server valid
 - `src/App.svelte`: dashboard shell and card layout
 - `src/apps/WeatherApp.svelte`: weather app and data loading
 - `src/apps/TodosApp.svelte`: task form, statuses, deletion confirmation and API integration
+- `src/apps/FileBrowserApp.svelte`: filesystem navigation, creation forms and safe text previews
+- `src/lib/dates.js`: display-date validation and ISO conversion
 - `src/lib/weather.js`: deterministic clothing recommendation rules
 - `src/style.css`: Tailwind theme tokens, base styles and reusable component treatments
 - `server/index.js`: development/built-app entry point
 - `server/app.js`: HTTP API, request validation, Vite integration and static serving
 - `server/todos-store.js`: SQLite schema, bound statements and persistence
+- `server/files-service.js`: scoped filesystem listing, creation, preview and boundary checks
 
 ## Styling with Tailwind CSS
 
@@ -104,4 +126,4 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/data/cache/playwright npx playwright test
 
 Unit/integration tests cover task validation, dates, status constraints, persistence across database reopen, physical row deletion, SQL input safety, the HTTP API, origin/body guards, static-file boundaries, weather advice and Tailwind wiring.
 
-Browser tests start a separate server on port 5180 with an isolated in-memory test database; they do not modify personal tasks. They cover adding dated/undated tasks, required descriptions, persistence across reloads, marking/reopening tasks, canceling/confirming deletion, network failures, weather behavior, and responsive/screenshot checks. Weather tests use the real API and require internet access. Screenshot baselines are platform-specific Linux captures.
+Browser tests start a separate server on port 5180 with an isolated in-memory test database and temporary filesystem root; they do not modify personal tasks or files. They cover adding dated/undated tasks, required descriptions, persistence across reloads, marking/reopening tasks, canceling/confirming deletion, network failures, weather behavior, and responsive/screenshot checks. Weather tests use the real API and require internet access. Screenshot baselines are platform-specific Linux captures.

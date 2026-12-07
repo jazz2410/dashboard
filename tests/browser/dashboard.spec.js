@@ -21,6 +21,6 @@ test('mobile layout fits and city not found is explained', async ({page}) => {
  await page.goto('/');
  await page.getByLabel('Search for a city').fill('zzzznonexistentcity');
  await page.getByRole('button', {name: 'Find city'}).click();
- await expect(page.getByRole('status')).toContainText('No cities found', {timeout: 30000});
+ await expect(page.getByRole('region', {name:'Weather and clothing app'}).getByRole('status')).toContainText('No cities found', {timeout: 30000});
  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });

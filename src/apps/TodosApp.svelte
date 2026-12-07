@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { parseFinishDate, formatFinishDate } from '../lib/dates.js';
 
   let todos = $state([]);
   let description = $state('');
@@ -11,13 +12,23 @@
   let error = $state('');
   let notice = $state('');
   let descriptionInput;
+  let finishDateInput;
+  let calendarInput;
 
   const remaining = $derived(todos.filter(todo => todo.status === 'In progress').length);
   const completed = $derived(todos.length - remaining);
   const ordered = $derived([...todos].sort((a, b) => Number(a.status === 'Done') - Number(b.status === 'Done') || b.id - a.id));
-  const formatDate = value => new Intl.DateTimeFormat(undefined, {
-    month: 'short', day: 'numeric', year: 'numeric',
-  }).format(new Date(`${value}T12:00:00`));
+  const calendarDate = $derived.by(() => {
+    try { return parseFinishDate(finishDate) || ''; }
+    catch { return ''; }
+  });
+
+  function openCalendar() {
+    try {
+      if (typeof calendarInput?.showPicker === 'function') calendarInput.showPicker();
+      else finishDateInput?.focus();
+    } catch { finishDateInput?.focus(); }
+  }
 
   onMount(() => { load(); });
 
@@ -53,13 +64,20 @@
       descriptionInput?.focus();
       return;
     }
+    let isoFinishDate;
+    try { isoFinishDate = parseFinishDate(finishDate); }
+    catch (failure) {
+      error = failure.message;
+      finishDateInput?.focus();
+      return;
+    }
     saving = true;
     error = '';
     notice = '';
     try {
       const { todo } = await request('', {
         method: 'POST',
-        body: JSON.stringify({ description: description.trim(), finishDate: finishDate || null }),
+        body: JSON.stringify({ description: description.trim(), finishDate: isoFinishDate }),
       });
       todos = [todo, ...todos];
       description = '';
@@ -121,7 +139,13 @@
       <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 mobile:grid-cols-1">
         <div>
           <label for="todo-finish-date" class="mb-2 block text-[11px] text-[#d3d4d7]">Finish date <span class="ml-1 text-[10px] text-muted">(optional)</span></label>
-          <input id="todo-finish-date" type="date" aria-label="Finish date" bind:value={finishDate} min="0001-01-01" max="9999-12-31" class="min-h-11 w-full min-w-0 rounded-md border border-solid border-[#3d3f44] bg-canvas px-3 py-2 font-body text-[12px] text-ink [color-scheme:dark]" disabled={saving}/>
+          <div class="relative">
+            <input id="todo-finish-date" type="text" aria-label="Finish date" bind:this={finishDateInput} bind:value={finishDate} placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" class="min-h-11 w-full min-w-0 rounded-md border border-solid border-[#3d3f44] bg-canvas py-2 pr-12 pl-3 font-body text-[12px] text-ink placeholder:text-[#7e828a]" disabled={saving}/>
+            <input type="date" data-testid="todo-calendar" aria-hidden="true" tabindex="-1" bind:this={calendarInput} value={calendarDate} min="0001-01-01" max="9999-12-31" oninput={event => finishDate = formatFinishDate(event.currentTarget.value)} class="pointer-events-none absolute top-0 right-0 h-11 w-11 opacity-0 [color-scheme:dark]" disabled={saving}/>
+            <button type="button" aria-label="Open finish-date calendar" title="Choose a date" onclick={openCalendar} disabled={saving} class="absolute top-0 right-0 flex size-11 items-center justify-center rounded-md border-0 bg-transparent text-muted hover:text-accent">
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+            </button>
+          </div>
         </div>
         <button type="submit" class="primary-button w-auto! mobile:w-full!" disabled={saving || loading}>{saving ? 'Adding…' : 'Add task'}<span aria-hidden="true">+</span></button>
       </div>
@@ -159,7 +183,7 @@
                 <p class="m-0 text-[12px] leading-[1.7] whitespace-pre-wrap [overflow-wrap:anywhere]" class:line-through={todo.status === 'Done'} class:opacity-60={todo.status === 'Done'}>{todo.description}</p>
                 <div class="mt-3 flex flex-wrap items-center gap-2 text-[10px]">
                   <span data-testid="todo-status" class={todo.status === 'Done' ? 'rounded bg-[#2b2c2f] px-2 py-1 text-[#b3b5bb]' : 'rounded bg-[#33261e] px-2 py-1 text-[#ffab7b]'}>{todo.status}</span>
-                  {#if todo.finishDate}<time datetime={todo.finishDate} class="text-muted">Finish: {formatDate(todo.finishDate)}</time>{:else}<span class="text-muted">No finish date</span>{/if}
+                  {#if todo.finishDate}<time datetime={todo.finishDate} class="text-muted">Finish: {formatFinishDate(todo.finishDate)}</time>{:else}<span class="text-muted">No finish date</span>{/if}
                 </div>
               </div>
               <button type="button" aria-label="Delete task" title="Delete task" class="flex min-h-11 w-9 items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-[#29231f] hover:text-accent" disabled={loading || busyIds.includes(todo.id)} onclick={() => confirming = todo.id}>
