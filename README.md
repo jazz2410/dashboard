@@ -32,7 +32,15 @@ Development with hot reload: `npm run dev`.
 - `src/App.svelte`: dashboard shell and card layout
 - `src/apps/WeatherApp.svelte`: self-contained weather app and data loading
 - `src/lib/weather.js`: deterministic clothing recommendation rules
-- `src/style.css`: shared palette, layout and responsive styles
+- `src/style.css`: Tailwind theme tokens, base styles and reusable component treatments
+
+## Styling with Tailwind CSS
+
+Tailwind CSS v4 is compiled through `@tailwindcss/vite`—no CDN or runtime CSS generation. Dashboard and weather-card layout use utility classes directly in their Svelte templates. Reusable controls use `@apply` in the components layer.
+
+The `@theme` block in `src/style.css` defines the existing palette and fonts, including `bg-surface`, `text-accent`, `border-line`, `font-body` and `font-display`. Named responsive variants (`wide`, `compact`, `tablet`, `mobile`) preserve the original breakpoints. Preflight is intentionally omitted so this migration does not reset the existing appearance or browser defaults.
+
+No new runtime setup is required: `npm ci` installs Tailwind along with the other development dependencies, and both `npm run dev` and `npm run build` compile it automatically.
 
 Add additional Svelte app components inside the `.app-grid` in `App.svelte`.
 
