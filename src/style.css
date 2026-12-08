@@ -212,18 +212,18 @@
   }
   .temperature {
     font-family:var(--font-display);
-    font-size:76px;
+    font-size:46px;
     font-weight:500;
     line-height:1.1;
-    letter-spacing:-5px
+    letter-spacing:-2px
   }
   .temperature>span {
-    font-size:32px;
+    font-size:20px;
     color:#9c9da1;
     letter-spacing:-1px;
     vertical-align:top;
     display:inline-block;
-    margin:12px 0 0 6px
+    margin:5px 0 0 5px
   }
   .condition {
     font-size:12px;
@@ -235,7 +235,7 @@
     margin-left:14px
   }
   .weather-symbol {
-    font-size:87px;
+    font-size:48px;
     color:#ffb47d;
     line-height:1;
     font-family:Arial,sans-serif
@@ -416,19 +416,19 @@
     margin-right:5px
   }
   .location-setup {
-    padding:20px 0 28px
+    padding:0 0 18px
   }
   .location-setup h3 {
-    font:500 29px var(--font-display);
+    font:500 20px var(--font-display);
     letter-spacing:-.8px;
-    margin:16px 0 12px
+    margin:8px 0
   }
   .location-setup>p {
     color:#a6a8ad;
     font-size:13px;
     line-height:1.8;
     max-width:370px;
-    margin-bottom:28px
+    margin-bottom:14px
   }
   .city-form label {
     display:block;
@@ -502,12 +502,7 @@
     .weather-metrics>div {
       padding-left:9px
     }
-    .temperature {
-      font-size:65px
-    }
-    .weather-symbol {
-      font-size:70px
-    }
+
     .condition>span {
       display:block;
       margin:7px 0 0
@@ -611,12 +606,7 @@
       min-width:38px;
       min-height:38px
     }
-    .temperature {
-      font-size:73px
-    }
-    .weather-symbol {
-      font-size:76px
-    }
+
     .weather-metrics>div {
       padding-left:9px
     }
@@ -640,15 +630,10 @@
     .text-button {
       min-height:44px
     }
-    .location-setup {
-      padding-top:12px
-    }
-    .location-setup h3 {
-      font-size:25px
-    }
+
     .location-setup>p {
       font-size:12px;
-      margin-bottom:23px
+
     }
     .search-row input {
       flex-basis:100%;

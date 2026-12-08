@@ -7,6 +7,7 @@ test('choose a real city, load weather, switch units and remember the city', asy
  await page.getByRole('button', {name: 'Find city'}).click();
  await page.getByRole('button', {name: /Berlin.*Germany/}).first().click();
  await expect(page.getByTestId('temperature')).toBeVisible({timeout: 30000});
+ await page.getByText('Hourly forecast & what to wear', {exact:true}).click();
  await expect(page.getByRole('heading', {name: 'What to wear'})).toBeVisible();
  await expect(page.locator('.outfit-list li')).not.toHaveCount(0);
  await page.getByRole('button', {name: 'Use Fahrenheit'}).click();

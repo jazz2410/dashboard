@@ -1,6 +1,6 @@
 # Ember dashboard
 
-A Svelte 5 + Tailwind CSS dashboard in black, orange and grey, with four independent app cards: **Weather & wear**, **AI Briefing**, **To-Dos**, and **File Browser**. Weather and AI Briefing sit side by side on desktop and stack on smaller screens. A small Node server provides the APIs, RSS aggregation and persistent SQLite tasks.
+A Svelte 5 + Tailwind CSS dashboard in black, orange and grey, with five independent app cards: **To-Dos**, **Markets**, **AI Briefing**, **Weather & wear**, and **File Browser**. To-Dos comes first on every screen; Markets sits beside it on desktop, with weather in a narrower card below. A small Node server provides the APIs, RSS aggregation and persistent SQLite tasks.
 
 ## Requirements
 
@@ -83,11 +83,16 @@ Mutations with a body require `Content-Type: application/json`. The server valid
 - Fetches only configured HTTPS publisher hosts, checks redirects, bounds response sizes/timeouts, rejects unsafe XML declarations and strips markup from publisher text. The endpoint does not accept a custom feed URL.
 - Read-only API: `GET /api/ai-news`, optionally `?refresh=1`. Outbound feed and article-metadata requests originate from the Node server; no weather city or task data is sent to these publishers.
 
+## Markets app
+
+- Shows SPY (S&P 500 ETF), Bitcoin in US dollars (Bitstamp), and the DAX 40 index through a TradingView widget. Quotes may be delayed.
+- The browser loads the widget in a separate cross-origin frame. No API key, server-side quote request or database changes are required. If the embed is blocked, the TradingView link is still available.
+
 ## Weather app
 
 - Search for a city and explicitly select a match; no guessed location or geolocation permission.
 - Fetches real current weather, today/tomorrow daily forecasts, and hourly temperatures from Open-Meteo.
-- Use **Today / Tomorrow** to switch views. Today keeps current conditions and the next six hours; Tomorrow shows the forecast high/low, condition, rain chance, maximum wind, UV and daytime hourly samples. Dates and hours come from the selected city's forecast, not the browser's local day.
+- Use **Today / Tomorrow** to switch views. Today shows current conditions with hourly readings and clothing advice under **Hourly forecast & what to wear**. Tomorrow shows the forecast high/low, condition, rain chance, maximum wind, UV and daytime hourly samples. Dates and hours come from the selected city's forecast, not the browser's local day.
 - Today's clothing advice uses current feels-like temperature, daily rain probability and UV, plus current wind. Tomorrow's clothing preview uses the **midday feels-like forecast**, daily rain probability, maximum wind and UV; mornings and evenings may need different layers. Missing data is shown as unavailable, never as fabricated weather. Suggestions are not all-day guarantees or severe-weather alerts.
 - Celsius/Fahrenheit and city persist only in browser localStorage; weather does not use the SQLite database.
 - Includes loading, no-results, network timeout, refresh and retry states. No fabricated weather fallback.

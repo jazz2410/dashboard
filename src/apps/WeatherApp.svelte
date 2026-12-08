@@ -66,7 +66,7 @@
       </div>
     {:else}
       <div class="location-row flex items-start justify-between gap-2.5"><div><h3>{city.name}<button class="text-button" onclick={() => {editing = true; status = '';}}>Change city ↗</button></h3><p>{city.country || 'Selected location'} <span>·</span> {forecastDay === 'tomorrow' ? tomorrowDate : localDate || 'Today'}</p></div><div class="unit-toggle" aria-label="Temperature units"><button aria-label="Use Celsius" aria-pressed={!fahrenheit} class:selected={!fahrenheit} onclick={() => toggleUnit(false)}>°C</button><button aria-label="Use Fahrenheit" aria-pressed={fahrenheit} class:selected={fahrenheit} onclick={() => toggleUnit(true)}>°F</button></div></div>
-      {#if loading}<div class="loading-state flex min-h-[300px] items-center justify-center gap-3 text-[13px] text-muted" role="status"><span class="loader"></span>Checking the skies…</div>{/if}
+      {#if loading}<div class="loading-state flex min-h-24 items-center justify-center gap-3 text-[13px] text-muted" role="status"><span class="loader"></span>Checking the skies…</div>{/if}
       {#if error}<div class="error-state px-0 py-[45px] text-[13px] leading-[1.8] text-[#f2b18b]" role="alert"><p>{error}</p><button class="primary-button" onclick={() => loadWeather()}>Try again</button></div>{/if}
       {#if data && !loading && !error}
         <div role="group" aria-label="Forecast day" class="mt-6 grid grid-cols-2 gap-1 rounded-lg border border-solid border-line bg-canvas p-1">
@@ -76,8 +76,11 @@
         {#if forecastDay === 'today'}
         <div class="weather-main flex items-center justify-between pt-[23px] pr-2.5 pb-[27px] pl-0 mobile:px-0 mobile:pt-5 mobile:pb-[25px]"><div><div class="temperature" data-testid="temperature">{displayTemp(c.temperature_2m)}<span>{unit}</span></div><div class="condition">{condition}<span>Feels like {displayTemp(c.apparent_temperature)}°</span></div></div><div class="weather-symbol" aria-hidden="true">{c.weather_code === 0 ? '☀' : c.weather_code < 4 ? '☁' : c.weather_code < 70 ? '☂' : c.weather_code < 80 ? '❄' : '☂'}</div></div>
         <div class="weather-metrics grid grid-cols-4 border-y border-line py-[18px]"><div><span>HIGH / LOW</span><strong>{displayTemp(d.temperature_2m_max[0])}° <span>/</span> {displayTemp(d.temperature_2m_min[0])}°</strong></div><div><span>RAIN CHANCE</span><strong>{d.precipitation_probability_max[0] ?? '—'}<small>%</small></strong></div><div><span>WIND</span><strong>{Math.round(c.wind_speed_10m)}<small>km/h</small></strong></div><div><span>UV INDEX</span><strong>{d.uv_index_max[0] ?? '—'}<small>of 11+</small></strong></div></div>
+        <details class="mt-3">
+        <summary class="cursor-pointer rounded text-[12px] leading-10 text-accent focus-visible:outline-2 focus-visible:outline-accent">Hourly forecast &amp; what to wear</summary>
         <div class="hourly-heading"><span>THE NEXT FEW HOURS</span><span>Local time</span></div><div class="hourly-strip grid grid-cols-6 pt-[15px] pb-[23px]">{#each hourly as hour}<div><time>{hour.time.slice(11,16)}</time><span aria-hidden="true">{hour.code === 0 ? '☀' : hour.code < 4 ? '☁' : hour.code < 70 ? '☂' : '❄'}</span><strong>{displayTemp(hour.temp)}°</strong></div>{/each}</div>
         <section class="outfit-panel rounded-[9px] border border-[#4a3729] bg-outfit px-[21px] py-5 mobile:p-[18px]" aria-labelledby="outfit-heading"><div class="outfit-top flex items-center justify-between"><span class="eyebrow">YOUR OUT-THE-DOOR EDIT</span><span aria-hidden="true">↗</span></div><h3 id="outfit-heading">What to wear</h3><p class="outfit-summary">{advice.title}.</p><ul class="outfit-list m-0 grid list-none grid-cols-2 gap-x-5 gap-y-3 p-0 compact:grid-cols-1 tablet:grid-cols-2 mobile:grid-cols-1">{#each advice.items as item}<li><span aria-hidden="true">✓</span>{item}</li>{/each}</ul><p class="advice-note">Based on feels-like temperature, rain, wind and UV. Adjust for your comfort and plans.</p></section>
+        </details>
         {:else}
           <TomorrowForecast forecast={tomorrow} {displayTemp} {unit} dateLabel={tomorrowDate} />
         {/if}

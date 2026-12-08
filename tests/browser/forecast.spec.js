@@ -26,6 +26,8 @@ test('switches between live today and tomorrow forecasts with matching units and
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await app.getByRole('button', {name:'Today', exact:true}).click();
   await expect(app.getByTestId('temperature')).toHaveText(`${Math.round(payload.current.temperature_2m * 9 / 5 + 32)}°F`);
+  await expect(app.getByRole('heading', {name:'What to wear', exact:true})).toBeHidden();
+  await app.getByText('Hourly forecast & what to wear', {exact:true}).click();
   await expect(app.getByRole('heading', {name:'What to wear', exact:true})).toBeVisible();
 });
 

@@ -18,6 +18,10 @@ for (const viewport of [{ width: 1440, height: 1100 }, { width: 390, height: 844
       sources:[{id:'openai',name:'OpenAI',status:'ok',fetchedAt:'2026-12-07T12:00:00Z'}, {id:'deepmind',name:'Google DeepMind',status:'ok',fetchedAt:'2026-12-07T12:00:00Z'}, {id:'huggingface',name:'Hugging Face',status:'ok',fetchedAt:'2026-12-07T12:00:00Z'}],
       items:Array.from({length:5}, (_,index) => ({id:`fixture-${index}`,title:`Visual test update ${index + 1}: research, models and tools`,link:`https://openai.com/visual-test-${index}`,source:index % 2 ? 'OpenAI' : 'Hugging Face',sourceId:index % 2 ? 'openai' : 'huggingface',publishedAt:'2026-12-06T12:00:00Z',summary:'A fixed publisher description used only by the screenshot test. This keeps the visual baseline stable when live news changes.'})),
     }}));
+    // Keep changing quotes out of snapshots; overview.spec.js checks the live embed.
+    await page.route('https://www.tradingview-widget.com/embed-widget/market-quotes/**', route => route.fulfill({
+      contentType: 'text/html', body: '<body style="background:#191a1c;color:#f0f0ef;font:14px Arial;margin:16px"><p>SPY</p><p>BTCUSD</p><p>DAX</p></body>',
+    }));
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByTestId('ai-story')).toHaveCount(5);
