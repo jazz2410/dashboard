@@ -22,14 +22,36 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('loads the three requested instruments in an isolated TradingView widget', async ({page}) => {
-  await page.goto('/');
-  const markets = page.getByRole('region', {name:'Markets app'});
-  const frame = markets.locator('iframe');
-  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
-  const widget = frame.contentFrame();
-  for (const name of ['SPY', 'BTCUSD', 'DAX']) {
-    await expect(widget.getByText(name, {exact:true}).first()).toBeVisible({timeout:15000});
-  }
-  await expect(markets.getByRole('link', {name:'TradingView'})).toBeVisible();
-});
+for (const width of [1440, 390]) {
+  test(`shows only value and percentage change for all three symbols at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:844});
+    await page.goto('/');
+    const markets = page.getByRole('region', {name:'Markets app'});
+    const frame = markets.locator('iframe');
+    await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
+    const widget = frame.contentFrame();
+    const prices = widget.getByText(/^\d[\d,.]*$/);
+    const changes = widget.getByText(/^[+−-]?\d+(?:\.\d+)?%$/);
+    await expect(prices).toHaveCount(3, {timeout:15000});
+    await expect(changes).toHaveCount(3, {timeout:15000});
+    for (const [index, name] of ['SPY', 'BTCUSD', 'DAX'].entries()) {
+      const ticker = widget.getByText(name, {exact:true}).first();
+      await expect(ticker).toBeVisible();
+      const symbol = await ticker.boundingBox();
+      for (const quote of [prices.nth(index), changes.nth(index)]) {
+        await expect(quote).toBeVisible();
+        expect(Math.abs((await quote.boundingBox()).y - symbol.y)).toBeLessThan(36);
+      }
+      const price = await prices.nth(index).boundingBox();
+      const change = await changes.nth(index).boundingBox();
+      const bounds = await frame.boundingBox();
+      expect(change.x).toBeGreaterThan(price.x + price.width);
+      expect(change.x + change.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      expect(change.y + change.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
+    }
+    for (const name of ['Open', 'High', 'Low', 'Prev']) {
+      await expect(widget.getByText(name, {exact:true})).toHaveCount(0);
+    }
+    await expect(markets.getByRole('link', {name:'TradingView'})).toBeVisible();
+  });
+}
