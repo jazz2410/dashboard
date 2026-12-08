@@ -86,6 +86,7 @@ Mutations with a body require `Content-Type: application/json`. The server valid
 ## Markets app
 
 - Shows SPY (S&P 500 ETF), Bitcoin in US dollars (Bitstamp), and the DAX 40 index through a TradingView widget. Quotes may be delayed.
+- Use **Add ticker** to add up to eight TradingView symbols in `EXCHANGE:SYMBOL` format (for example, `NASDAQ:AAPL`). Reopen the editor to remove additions. The watchlist is saved in this browser; the three default tickers stay in place. Quotes depend on TradingView’s coverage.
 - The browser loads the widget in a separate cross-origin frame. No API key, server-side quote request or database changes are required. If the embed is blocked, the TradingView link is still available.
 
 ## Weather app

@@ -28,6 +28,7 @@ for (const viewport of [{ width: 1440, height: 1100 }, { width: 390, height: 844
     }));
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByRole('region', {name:'Markets app'}).frameLocator('iframe').getByText('500.00', {exact:true})).toBeVisible();
     await expect(page.getByTestId('ai-story')).toHaveCount(5);
     await expect(page.getByRole('region', {name:'To-Dos app'}).getByText('A little space to clear your head.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Your day, at a glance.' })).toBeVisible();
